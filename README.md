@@ -126,10 +126,9 @@ npm test
 Linting is done with [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) and can be executed with `npm run lint`.
 There should be no errors appearing after any TypeScript file changes.
 
-Unit tests are written with [`tape`](https://github.com/substack/tape) and can be executed with `npm test`.
-Code coverage is inspected with [`c8`](https://github.com/bcoe/c8) and
-can current status can be seen after running `npm test`.
-Please make sure it is over 90% at all times.
+Unit tests use [Vitest](https://vitest.dev/) and can be executed with `npm test`.
+Run `npm run coverage` to execute the tests and generate a coverage report.
+Please aim for over 90% coverage.
 
 ## Version history
 
