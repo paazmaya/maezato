@@ -10,13 +10,17 @@
  */
 
 import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { access, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { describe, it, expect } from "vitest";
+import cloneRepo from "../../lib/clone-repo.ts";
 import {
   getRepositoryType,
   buildClonePath,
   buildGitCloneCommand,
   buildExecOptions,
   handleExecCallback,
+  executeGitClone,
 } from "../../lib/clone-repo.ts";
 
 describe("clone-repo", () => {
@@ -151,19 +155,23 @@ describe("clone-repo", () => {
   });
 
   describe("buildGitCloneCommand", () => {
-    it("should construct command with SSH URL and core.longpaths enabled", () => {
+    it("should construct argument list with SSH URL and core.longpaths enabled", () => {
       const sshUrl = "git@github.com:user/repo.git";
       const result = buildGitCloneCommand(sshUrl);
-      const expected = "git clone -c core.longpaths=true git@github.com:user/repo.git";
 
-      expect(result).toBe(expected);
+      expect(result).toEqual(["clone", "-c", "core.longpaths=true", "--", sshUrl]);
     });
 
-    it("should handle different URL formats", () => {
-      const sshUrl1 = "git@github.com:org/project.git";
-      const result1 = buildGitCloneCommand(sshUrl1);
-      expect(result1.startsWith("git clone -c core.longpaths=true")).toBe(true);
-      expect(result1).toContain(sshUrl1);
+    it("should keep shell metacharacters inside one argument", () => {
+      const sshUrl = "repo.git; touch /tmp/maezato-pwned";
+
+      expect(buildGitCloneCommand(sshUrl)).toEqual([
+        "clone",
+        "-c",
+        "core.longpaths=true",
+        "--",
+        sshUrl,
+      ]);
     });
   });
 
@@ -212,12 +220,12 @@ describe("clone-repo", () => {
       expect(rejected).toBe(true);
     });
 
-    it("should fulfill on already exists error", () => {
-      let fulfilled = false;
-      const fulfill = () => {
-        fulfilled = true;
+    it("should reject on already exists error", () => {
+      let rejected = false;
+      const fulfill = () => {};
+      const reject = () => {
+        rejected = true;
       };
-      const reject = () => {};
 
       const error = new Error("Directory exists");
       handleExecCallback(
@@ -229,7 +237,116 @@ describe("clone-repo", () => {
         reject,
       );
 
-      expect(fulfilled).toBe(true);
+      expect(rejected).toBe(true);
+    });
+  });
+
+  describe("clone failure handling", () => {
+    it("does not execute shell syntax from a repository URL", async () => {
+      const directory = await mkdtemp(path.join(process.cwd(), ".test-tmp-clone-"));
+      const marker = path.join(directory, "shell-executed");
+      const options = {
+        token: "",
+        username: "test",
+        cloneBaseDir: directory,
+        verbose: false,
+      };
+
+      await expect(
+        executeGitClone(`missing; touch ${marker}`, directory, options),
+      ).rejects.toBeTruthy();
+      await expect(access(marker)).rejects.toBeTruthy();
+      await rm(directory, { recursive: true, force: true });
+    });
+
+    it("propagates clone errors from cloneRepo", async () => {
+      const directory = await mkdtemp(path.join(process.cwd(), ".test-tmp-clone-"));
+      const options = {
+        token: "",
+        username: "test",
+        cloneBaseDir: directory,
+        verbose: true,
+      };
+      const progress = {
+        tick: () => {},
+        render: () => {},
+      };
+
+      await expect(
+        cloneRepo(
+          {
+            ssh_url: `file://${path.join(directory, "missing-repository")}`,
+          },
+          progress,
+          options,
+        ),
+      ).rejects.toBeTruthy();
+      await rm(directory, { recursive: true, force: true });
+    });
+  });
+
+  describe("successful clone handling", () => {
+    const createSourceRepository = async () => {
+      const directory = await mkdtemp(path.join(process.cwd(), ".test-tmp-clone-"));
+      const source = path.join(directory, "source");
+      const destination = path.join(directory, "destination");
+      await mkdir(source);
+      await mkdir(destination);
+      execFileSync("git", ["init", "-q", source]);
+      return { directory, destination, source };
+    };
+
+    it("executes git clone and reports verbose output", async () => {
+      const { directory, destination, source } = await createSourceRepository();
+
+      try {
+        await executeGitClone(`file://${source}`, destination, {
+          token: "",
+          username: "test",
+          cloneBaseDir: directory,
+          verbose: true,
+        });
+        await expect(access(path.join(destination, "source", ".git"))).resolves.toBeUndefined();
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it("clones a fork, updates progress, and adds its upstream remote", async () => {
+      const { directory, source } = await createSourceRepository();
+      const options = {
+        token: "",
+        username: "test",
+        cloneBaseDir: directory,
+        verbose: false,
+      };
+      const progress = {
+        ticks: 0,
+        tick() {
+          this.ticks++;
+        },
+        render: () => {},
+      };
+
+      try {
+        await cloneRepo(
+          {
+            name: "source",
+            owner: "owner",
+            fork: true,
+            ssh_url: `file://${source}`,
+            parent: { ssh_url: "https://example.test/upstream/source.git" },
+          },
+          progress,
+          options,
+        );
+        expect(progress.ticks).toBe(2);
+        await expect(
+          access(path.join(directory, "test", "fork", "source", ".git")),
+        ).resolves.toBeUndefined();
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
     });
   });
 });

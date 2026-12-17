@@ -10,6 +10,9 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import path from "node:path";
 import addRemote from "../../lib/add-remote.ts";
 
 describe("add-remote", () => {
@@ -53,6 +56,28 @@ describe("add-remote", () => {
     } finally {
       expect(logOutput).toContain(`Adding remote information "${remoteName}" = "${sshUrl}"`);
       console.log = originalLog;
+    }
+  });
+
+  it("adds and tolerates an existing remote", async () => {
+    const tempRoot = path.join(process.cwd(), ".test-tmp");
+    await mkdir(tempRoot, { recursive: true });
+    const root = await mkdtemp(path.join(tempRoot, "add-remote-"));
+    execFileSync("git", ["init", "-q", root]);
+    const item = { name: "repo" };
+
+    try {
+      await expect(addRemote(item, root, "upstream", "https://example.test/parent.git", {
+        token: "",
+        verbose: false,
+      })).resolves.toBe(item);
+      await expect(addRemote(item, root, "upstream", "https://example.test/parent.git", {
+        token: "",
+        verbose: false,
+      })).resolves.toBe(item);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+      await rm(tempRoot, { recursive: true, force: true });
     }
   });
 });

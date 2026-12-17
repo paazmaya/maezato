@@ -9,7 +9,7 @@
  * Licensed under the MIT license
  */
 
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 
 import literals from "./literals.ts";
 
@@ -45,7 +45,6 @@ const addRemote = (
   url: string,
   options: Options,
 ): Promise<RepositoryItem> => {
-  const command = `git remote add ${name} ${url}`;
   const opts = {
     cwd: forkPath,
     env: process.env,
@@ -57,7 +56,7 @@ const addRemote = (
   }
 
   return new Promise((fulfill, reject) => {
-    exec(command, opts, (error, _stdout, stderr) => {
+    execFile("git", ["remote", "add", name, url], opts, (error, _stdout, stderr) => {
       if (error && stderr.indexOf(`remote ${name} already exists`) === literals.INDEX_NOT_FOUND) {
         console.error(`Adding remote "${name}" failed for "${url}"`);
         console.error(stderr);

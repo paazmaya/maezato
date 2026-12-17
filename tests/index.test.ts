@@ -9,10 +9,25 @@
  * Licensed under the MIT license
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("../lib/get-repos.ts", () => ({
+  default: vi.fn(),
+}));
+vi.mock("../lib/clone-repo.ts", () => ({
+  default: vi.fn(),
+}));
+
 import maezato, { handleRepos, parseJson } from "../index.ts";
+import getRepos from "../lib/get-repos.ts";
+import cloneRepo from "../lib/clone-repo.ts";
 
 describe("index", () => {
+  beforeEach(() => {
+    vi.mocked(getRepos).mockReset();
+    vi.mocked(cloneRepo).mockReset().mockResolvedValue(undefined);
+  });
+
   it("several functions are exported", () => {
     expect(typeof maezato).toBe("function");
     expect(maezato.length).toBe(1);
@@ -71,5 +86,63 @@ describe("index", () => {
     expect(errorMessages.some((msg) => msg.includes("Parsing JSON failed"))).toBe(true);
 
     restore();
+  });
+
+  it("handleRepos filters archived repositories and clones the remainder", async () => {
+    await handleRepos(
+      [
+        { name: "archived", archived: true },
+        { name: "active", archived: false },
+      ],
+      {
+        token: "",
+        username: "test",
+        cloneBaseDir: "repos",
+      },
+    );
+
+    expect(cloneRepo).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(cloneRepo).mock.calls[0]?.[0].name).toBe("active");
+  });
+
+  it("handleRepos keeps archived repositories when requested", async () => {
+    await handleRepos(
+      [{ name: "archived", archived: true }],
+      {
+        token: "",
+        username: "test",
+        cloneBaseDir: "repos",
+        includeArchived: true,
+      },
+    );
+
+    expect(cloneRepo).toHaveBeenCalledOnce();
+  });
+
+  it("run logs successful completion", async () => {
+    vi.mocked(getRepos).mockResolvedValue([]);
+
+    await maezato({
+      token: "",
+      username: "test",
+      cloneBaseDir: "repos",
+      verbose: false,
+    });
+  });
+
+  it("run reports failures with optional verbose details", async () => {
+    const error = new Error("request failed");
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getRepos).mockRejectedValue(error);
+
+    await maezato({
+      token: "",
+      username: "test",
+      cloneBaseDir: "repos",
+      verbose: true,
+    });
+
+    expect(spy).toHaveBeenCalledWith(error);
+    spy.mockRestore();
   });
 });

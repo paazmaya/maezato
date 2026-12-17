@@ -10,7 +10,6 @@
  * Licensed under the MIT license
  */
 
-import each from "promise-each";
 import Progress from "progress";
 
 import getRepos from "./lib/get-repos.ts";
@@ -74,8 +73,10 @@ export const handleRepos = (list: RepositoryItem[], options: Options): Promise<v
     incomplete: "-",
   });
 
-  const promise = each(list, (item: RepositoryItem) => cloneRepo(item, progressBar, options));
-  return promise.then(() => undefined);
+  return list.reduce(
+    (promise, item) => promise.then(() => cloneRepo(item, progressBar, options)),
+    Promise.resolve(),
+  );
 };
 
 /**
@@ -84,12 +85,12 @@ export const handleRepos = (list: RepositoryItem[], options: Options): Promise<v
  * @param options Options for execution
  * @returns void
  */
-const run = (options: Options): void => {
+const run = (options: Options): Promise<void> => {
   console.log(`Cloning to a structure under "${options.cloneBaseDir}"`);
 
   // mkdirp.sync(options.cloneBaseDir);
 
-  getRepos(options)
+  return getRepos(options)
     .then((data) => handleRepos(data, options))
     .then(() => {
       console.log("All done, thank you!");

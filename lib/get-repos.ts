@@ -149,8 +149,7 @@ const getRepos = (
       options.nextCursor = response.pageInfo.endCursor;
 
       return getReposWithPagination(options, list);
-    })
-    .catch((err) => Promise.reject(err));
+    });
 };
 
 const getReposWithPagination = (
@@ -194,8 +193,7 @@ const getReposWithPagination = (
       options.nextCursor = repos.pageInfo.endCursor;
 
       return getReposWithPagination(options, list);
-    })
-    .catch((err) => Promise.reject(err));
+    });
 };
 
 export default getRepos;

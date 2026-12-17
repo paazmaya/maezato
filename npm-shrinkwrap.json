@@ -1,20 +1,19 @@
 {
   "name": "maezato",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "lockfileVersion": 2,
   "requires": true,
   "packages": {
     "": {
       "name": "maezato",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "license": "MIT",
       "dependencies": {
         "@octokit/graphql": "9.0.5",
         "got": "15.1.0",
         "mkdirp": "3.0.1",
         "optionator": "0.9.4",
-        "progress": "2.0.3",
-        "promise-each": "2.2.0"
+        "progress": "2.0.3"
       },
       "bin": {
         "maezato": "dist/bin/maezato.js"
@@ -1402,10 +1401,6 @@
       "funding": {
         "url": "https://opencollective.com/vitest"
       }
-    },
-    "node_modules/any-promise": {
-      "version": "0.1.0",
-      "license": "MIT"
     },
     "node_modules/array-buffer-byte-length": {
       "version": "1.0.2",
@@ -3675,13 +3670,6 @@
         "node": ">=0.4.0"
       }
     },
-    "node_modules/promise-each": {
-      "version": "2.2.0",
-      "license": "MIT",
-      "dependencies": {
-        "any-promise": "^0.1.0"
-      }
-    },
     "node_modules/quick-lru": {
       "version": "5.1.1",
       "license": "MIT",
@@ -5329,9 +5317,6 @@
       "integrity": "sha512-rbto/mF/SGERxEgYOek7Xm6B9b+y+mVoo+f4b2LymYO8zM1b7uB5nHuhVMTP2hxdzgxvGiZYGxGIaMvL5y180Q==",
       "dev": true
     },
-    "any-promise": {
-      "version": "0.1.0"
-    },
     "array-buffer-byte-length": {
       "version": "1.0.2",
       "resolved": "https://registry.npmjs.org/array-buffer-byte-length/-/array-buffer-byte-length-1.0.2.tgz",
@@ -6688,12 +6673,6 @@
     },
     "progress": {
       "version": "2.0.3"
-    },
-    "promise-each": {
-      "version": "2.2.0",
-      "requires": {
-        "any-promise": "^0.1.0"
-      }
     },
     "quick-lru": {
       "version": "5.1.1"

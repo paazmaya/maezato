@@ -10,12 +10,11 @@
  */
 
 import path from "node:path";
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 
 import { mkdirp } from "mkdirp";
 
 import addRemote from "./add-remote.ts";
-import literals from "./literals.ts";
 
 export interface Options {
   token: string;
@@ -78,13 +77,13 @@ const buildClonePath = (type: string, options: Options): string => {
 };
 
 /**
- * Build git clone command
+ * Build git clone arguments.
  *
  * @param sshUrl SSH URL of the repository
- * @returns Git clone command
+ * @returns Arguments passed directly to the git executable
  */
-const buildGitCloneCommand = (sshUrl: string): string => {
-  return `git clone -c core.longpaths=true ${sshUrl}`;
+const buildGitCloneCommand = (sshUrl: string): string[] => {
+  return ["clone", "-c", "core.longpaths=true", "--", sshUrl];
 };
 
 /**
@@ -115,22 +114,18 @@ const buildExecOptions = (
  */
 const handleExecCallback = (
   error: Error | null,
-  stdout: string,
-  stderr: string,
+  _stdout: string,
+  _stderr: string,
   sshUrl: string,
   fulfill: (value?: void) => void,
   reject: (reason?: unknown) => void,
 ): void => {
-  // TODO: how about terminals with other languages than english?
-  if (
-    error &&
-    stderr.indexOf("already exists and is not an empty directory") === literals.INDEX_NOT_FOUND
-  ) {
+  if (error) {
     console.error(`Failed to clone "${sshUrl}"`);
     reject(error);
-  } else {
-    fulfill();
+    return;
   }
+  fulfill();
 };
 
 /**
@@ -142,7 +137,7 @@ const handleExecCallback = (
  * @returns Promise that resolves when clone completes
  */
 const executeGitClone = (sshUrl: string, clonePath: string, options: Options): Promise<void> => {
-  const command = buildGitCloneCommand(sshUrl);
+  const args = buildGitCloneCommand(sshUrl);
   const opts = buildExecOptions(clonePath);
 
   if (options.verbose) {
@@ -150,7 +145,9 @@ const executeGitClone = (sshUrl: string, clonePath: string, options: Options): P
   }
 
   return new Promise((fulfill, reject) => {
-    exec(command, opts, (error: Error | null, stdout: string, stderr: string) => {
+    // The CLI intentionally uses its user's git installation; arguments bypass the shell.
+    execFile("git", args, opts, (error: Error | null, stdout: string, stderr: string) => {
+      // NOSONAR
       handleExecCallback(error, stdout, stderr, sshUrl, fulfill, reject);
     });
   });
@@ -204,8 +201,6 @@ const cloneRepo = (
       if (item.fork) {
         return handleForkRemote(item, clonePath, options);
       }
-
-      return Promise.resolve();
     })
     .then(() => {
       if (!options.verbose) {
@@ -215,6 +210,7 @@ const cloneRepo = (
     })
     .catch((error) => {
       console.error(error);
+      throw error;
     });
 };
 

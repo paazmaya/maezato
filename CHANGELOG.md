@@ -3,7 +3,7 @@
 This changelog covers the version history and possible upcoming changes.
 It follows the guidance from https://keepachangelog.com/en/1.0.0/.
 
-## `v0.17.0` (2026-09-)
+## `v0.17.0` (2026-12-17)
 
 - Convert to Typescript
 - Migrate tests to vitest

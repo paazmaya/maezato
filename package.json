@@ -1,7 +1,15 @@
 {
   "name": "maezato",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Clone all repositories of a given user or organization at GitHub",
+  "keywords": [
+    "backup",
+    "bitbucket",
+    "clone",
+    "git",
+    "github",
+    "repository"
+  ],
   "homepage": "https://github.com/paazmaya/maezato",
   "bugs": {
     "url": "https://github.com/paazmaya/maezato/issues"
@@ -16,14 +24,6 @@
     "type": "git",
     "url": "git+https://github.com/paazmaya/maezato.git"
   },
-  "keywords": [
-    "git",
-    "github",
-    "bitbucket",
-    "clone",
-    "repository",
-    "backup"
-  ],
   "bin": {
     "maezato": "dist/bin/maezato.js"
   },
@@ -60,7 +60,7 @@
     "build": "tsc",
     "prepare": "npm run build",
     "test": "vitest run",
-    "coverage": "vitest run --coverage --coverage.reporter=text --coverage.reporter=lcov",
+    "coverage": "vitest run --coverage",
     "lint": "oxlint",
     "format": "oxfmt"
   },
@@ -69,8 +69,7 @@
     "got": "15.1.0",
     "mkdirp": "3.0.1",
     "optionator": "0.9.4",
-    "progress": "2.0.3",
-    "promise-each": "2.2.0"
+    "progress": "2.0.3"
   },
   "devDependencies": {
     "@types/node": "24.13.6",

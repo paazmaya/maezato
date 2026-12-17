@@ -20,11 +20,53 @@ const fixturePayload = fs.readFileSync(
 const fixtureResponse = JSON.parse(fixturePayload);
 
 vi.mock("@octokit/graphql", () => ({
-  graphql: vi.fn().mockImplementation(({ headers }) => {
+  graphql: vi.fn().mockImplementation(({ headers, nextCursor }) => {
     const authHeader = headers?.authorization || "";
 
     if (authHeader.includes("bearer valid-token")) {
       return Promise.resolve(fixtureResponse);
+    } else if (authHeader.includes("bearer paged-token")) {
+      const page = nextCursor === "page-3" ? "third" : nextCursor ? "second" : "first";
+      const response = {
+        user: {
+          repositories: {
+            nodes: [
+              {
+                nameWithOwner: `owner/${page}`,
+                sshUrl: "git@example.test:owner/repo.git",
+                isFork: false,
+                isTemplate: false,
+              },
+            ],
+            pageInfo: {
+              hasNextPage: page !== "third",
+              endCursor: page === "first" ? "page-2" : "page-3",
+            },
+            totalCount: 2,
+          },
+        },
+      };
+      return Promise.resolve(response);
+    } else if (authHeader.includes("bearer paged-empty-token")) {
+      return Promise.resolve(
+        nextCursor
+          ? {}
+          : {
+              user: {
+                repositories: {
+                  nodes: [],
+                  pageInfo: { hasNextPage: true, endCursor: "page-2" },
+                  totalCount: 0,
+                },
+              },
+            },
+      );
+    } else if (authHeader.includes("bearer organization-token")) {
+      return Promise.resolve({
+        organization: fixtureResponse.user,
+      });
+    } else if (authHeader.includes("bearer empty-token")) {
+      return Promise.resolve({});
     } else if (authHeader.includes("bearer invalid-token")) {
       return Promise.reject(new Error("Bad credentials"));
     }
@@ -73,6 +115,20 @@ describe("get-repos", () => {
     } catch (err) {
       expect(err.message).toBe("Bad credentials");
     }
+  });
+
+  it("performRequest returns an empty response", async () => {
+    const response = await performRequest({
+      username: "testuser",
+      token: "empty-token",
+      query: literals.QUERY_USER_REPOS,
+    });
+
+    expect(response).toEqual({
+      nodes: [],
+      pageInfo: { hasNextPage: false, endCursor: "" },
+      totalCount: 0,
+    });
   });
 
   it("handleList - transform repository list", () => {
@@ -187,5 +243,32 @@ describe("get-repos", () => {
     } catch {
       expect.fail("Should not throw an error");
     }
+  });
+
+  it("getRepos follows every pagination cursor", async () => {
+    const result = await getRepos({
+      username: "testuser",
+      token: "paged-token",
+    });
+
+    expect(result.map((item) => item.name)).toEqual(["first", "second", "third"]);
+  });
+
+  it("stops pagination when a later response has no repository set", async () => {
+    const result = await getRepos({
+      username: "testuser",
+      token: "paged-empty-token",
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it("getRepos reads organization-shaped responses", async () => {
+    const result = await getRepos({
+      username: "testorg",
+      token: "organization-token",
+    });
+
+    expect(result).toHaveLength(38);
   });
 });
