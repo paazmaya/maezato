@@ -21,6 +21,8 @@ export interface Options {
   verbose?: boolean;
   omitUsername?: boolean;
   includeArchived?: boolean;
+  gitUserName?: string;
+  gitUserEmail?: string;
   username: string;
   cloneBaseDir: string;
 }
@@ -154,6 +156,70 @@ const executeGitClone = (sshUrl: string, clonePath: string, options: Options): P
 };
 
 /**
+ * Build git config arguments for repository-local user.name and user.email.
+ *
+ * @param options Options containing optional git user identity
+ * @returns Array of git argument lists
+ */
+const buildGitConfigCommands = (options: Options): string[][] => {
+  const commands: string[][] = [];
+  const userName = options.gitUserName?.trim();
+  const userEmail = options.gitUserEmail?.trim();
+
+  if (userName) {
+    commands.push(["config", "--local", "--", "user.name", userName]);
+  }
+  if (userEmail) {
+    commands.push(["config", "--local", "--", "user.email", userEmail]);
+  }
+
+  return commands;
+};
+
+/**
+ * Configure local git user.name and/or user.email inside a cloned repository.
+ *
+ * @param repoPath Path to the cloned repository
+ * @param options Options containing optional git user identity
+ * @returns Promise that resolves once all configured values are applied
+ */
+const configureGitUser = async (repoPath: string, options: Options): Promise<void> => {
+  const commands = buildGitConfigCommands(options);
+  if (commands.length === 0) {
+    return;
+  }
+
+  const opts = buildExecOptions(repoPath);
+
+  for (const args of commands) {
+    if (options.verbose) {
+      console.log(`Setting git ${args[3]} in "${repoPath}"`);
+    }
+
+    await new Promise<void>((fulfill, reject) => {
+      execFile("git", args, opts, (error: Error | null) => {
+        if (error) {
+          console.error(`Failed to set git ${args[3]} in "${repoPath}"`);
+          reject(error);
+          return;
+        }
+        fulfill();
+      });
+    });
+  }
+};
+
+/**
+ * Determine the directory name created by git clone.
+ *
+ * @param item Repository item
+ * @returns Directory name inside clonePath
+ */
+const getRepoDirName = (item: RepositoryItem): string => {
+  return item.name || path.basename(item.ssh_url || "", ".git");
+};
+
+/**
  * Add upstream remote for fork repositories
  *
  * @param data Repository data
@@ -193,6 +259,10 @@ const cloneRepo = (
 
   return executeGitClone(item.ssh_url || "", clonePath, options)
     .then(() => {
+      const repoPath = path.join(clonePath, getRepoDirName(item));
+      return configureGitUser(repoPath, options);
+    })
+    .then(() => {
       if (!options.verbose) {
         progressBar.tick();
         progressBar.render();
@@ -219,8 +289,10 @@ export {
   getRepositoryType,
   buildClonePath,
   buildGitCloneCommand,
+  buildGitConfigCommands,
   buildExecOptions,
   handleExecCallback,
   executeGitClone,
+  configureGitUser,
   handleForkRemote,
 };

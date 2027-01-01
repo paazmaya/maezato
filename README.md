@@ -63,8 +63,10 @@ Possible command line options are:
 -V, --version           Version number
 -v, --verbose           Verbose output, will print which file is currently being processed
 -t, --token String      GitHub API personal authentication token
--a, --include-archived  Include also repositories that have been archived
--O, --omit-username     Omit the username directory when creating directory structure
+-a, --include-archived       Include also repositories that have been archived
+-O, --omit-username          Omit the username directory when creating directory structure
+    --git-user-name String   Set git user.name in each cloned repository
+    --git-user-email String  Set git user.email in each cloned repository
 ```
 
 For example getting all of the repositories of user `nodejs` under `~/github`:

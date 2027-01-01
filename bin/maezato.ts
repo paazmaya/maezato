@@ -29,6 +29,8 @@ interface ParsedOptions {
   token?: string;
   "include-archived"?: boolean;
   "omit-username"?: boolean;
+  "git-user-name"?: string;
+  "git-user-email"?: string;
   _: string[];
 }
 
@@ -72,6 +74,16 @@ const optsParser = optionator({
       alias: "O",
       type: "Boolean",
       description: "Omit the username directory when creating directory structure",
+    },
+    {
+      option: "git-user-name",
+      type: "String",
+      description: "Set git user.name in each cloned repository",
+    },
+    {
+      option: "git-user-email",
+      type: "String",
+      description: "Set git user.email in each cloned repository",
     },
   ],
 });
@@ -121,6 +133,8 @@ maezato({
   verbose: typeof opts.verbose === "boolean" ? opts.verbose : false,
   includeArchived: typeof opts["include-archived"] === "boolean" ? opts["include-archived"] : false,
   omitUsername: typeof opts["omit-username"] === "boolean" ? opts["omit-username"] : false,
+  gitUserName: opts["git-user-name"],
+  gitUserEmail: opts["git-user-email"],
   username: opts._[0],
   cloneBaseDir: path.resolve(opts._[1]),
 });
