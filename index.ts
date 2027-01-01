@@ -20,6 +20,8 @@ export interface Options {
   verbose?: boolean;
   omitUsername?: boolean;
   includeArchived?: boolean;
+  gitUserName?: string;
+  gitUserEmail?: string;
   username: string;
   cloneBaseDir: string;
 }

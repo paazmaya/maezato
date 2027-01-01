@@ -18,9 +18,11 @@ import {
   getRepositoryType,
   buildClonePath,
   buildGitCloneCommand,
+  buildGitConfigCommands,
   buildExecOptions,
   handleExecCallback,
   executeGitClone,
+  configureGitUser,
 } from "../../lib/clone-repo.ts";
 
 describe("clone-repo", () => {
@@ -171,6 +173,45 @@ describe("clone-repo", () => {
         "core.longpaths=true",
         "--",
         sshUrl,
+      ]);
+    });
+  });
+
+  describe("buildGitConfigCommands", () => {
+    it("should return no commands when neither gitUserName nor gitUserEmail is set", () => {
+      expect(
+        buildGitConfigCommands({
+          token: "",
+          username: "test",
+          cloneBaseDir: "/tmp",
+        }),
+      ).toEqual([]);
+    });
+
+    it("should trim values and ignore blank strings", () => {
+      expect(
+        buildGitConfigCommands({
+          token: "",
+          username: "test",
+          cloneBaseDir: "/tmp",
+          gitUserName: "  Ada Lovelace  ",
+          gitUserEmail: "   ",
+        }),
+      ).toEqual([["config", "--local", "--", "user.name", "Ada Lovelace"]]);
+    });
+
+    it("should build commands for both user.name and user.email", () => {
+      expect(
+        buildGitConfigCommands({
+          token: "",
+          username: "test",
+          cloneBaseDir: "/tmp",
+          gitUserName: "Ada Lovelace",
+          gitUserEmail: "ada@example.test",
+        }),
+      ).toEqual([
+        ["config", "--local", "--", "user.name", "Ada Lovelace"],
+        ["config", "--local", "--", "user.email", "ada@example.test"],
       ]);
     });
   });
@@ -344,6 +385,107 @@ describe("clone-repo", () => {
         await expect(
           access(path.join(directory, "test", "fork", "source", ".git")),
         ).resolves.toBeUndefined();
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it("configures local git user.name and user.email after cloning", async () => {
+      const { directory, source } = await createSourceRepository();
+      const options = {
+        token: "",
+        username: "test",
+        cloneBaseDir: directory,
+        verbose: true,
+        gitUserName: "Ada Lovelace",
+        gitUserEmail: "ada@example.test",
+      };
+      const progress = {
+        tick: () => {},
+        render: () => {},
+      };
+
+      try {
+        await cloneRepo(
+          {
+            name: "source",
+            owner: "test",
+            ssh_url: `file://${source}`,
+          },
+          progress,
+          options,
+        );
+        const clonedPath = path.join(directory, "test", "mine", "source");
+        expect(
+          execFileSync("git", ["config", "--local", "user.name"], {
+            cwd: clonedPath,
+            encoding: "utf8",
+          }).trim(),
+        ).toBe("Ada Lovelace");
+        expect(
+          execFileSync("git", ["config", "--local", "user.email"], {
+            cwd: clonedPath,
+            encoding: "utf8",
+          }).trim(),
+        ).toBe("ada@example.test");
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it("configureGitUser is a no-op when no git user options are provided", async () => {
+      await expect(
+        configureGitUser("/nonexistent/path", {
+          token: "",
+          username: "test",
+          cloneBaseDir: "/tmp",
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it("configureGitUser rejects when git config fails", async () => {
+      const missingDir = path.join(process.cwd(), ".test-tmp-config-nonexistent", "repo");
+
+      await expect(
+        configureGitUser(missingDir, {
+          token: "",
+          username: "test",
+          cloneBaseDir: missingDir,
+          gitUserName: "Ada Lovelace",
+        }),
+      ).rejects.toBeTruthy();
+    });
+
+    it("configures git user using basename of ssh_url when item.name is omitted", async () => {
+      const { directory, source } = await createSourceRepository();
+      const options = {
+        token: "",
+        username: "test",
+        cloneBaseDir: directory,
+        verbose: false,
+        gitUserEmail: "bot@example.test",
+      };
+      const progress = {
+        tick: () => {},
+        render: () => {},
+      };
+
+      try {
+        await cloneRepo(
+          {
+            owner: "test",
+            ssh_url: `file://${source}`,
+          },
+          progress,
+          options,
+        );
+        const clonedPath = path.join(directory, "test", "mine", "source");
+        expect(
+          execFileSync("git", ["config", "--local", "user.email"], {
+            cwd: clonedPath,
+            encoding: "utf8",
+          }).trim(),
+        ).toBe("bot@example.test");
       } finally {
         await rm(directory, { recursive: true, force: true });
       }
